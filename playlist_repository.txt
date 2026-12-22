@@ -1,0 +1,44 @@
+
+import json
+import os
+
+from models.playlist import Playlist
+from abc import ABC,abstractclassmethod
+
+
+
+class PlaylistRepository(ABC):
+    @abstractclassmethod
+    def __init__(self, file_path):
+        pass
+
+    @abstractclassmethod
+    def _load(self):
+        pass
+    @abstractclassmethod
+    def _save(self, playlists):
+        pass
+       
+    @abstractclassmethod
+    def get_all(self):
+        pass
+
+    @abstractclassmethod
+    def get_by_id(self, playlist_id):
+        pass
+
+    @abstractclassmethod
+    def create(self, name):
+        pass
+    @abstractclassmethod
+    def update(self, playlist_id, name):
+        pass
+    @abstractclassmethod
+    def delete(self, playlist_id):
+        pass
+    @abstractclassmethod
+    def add_song(self, playlist_id, song):
+         pass
+    @abstractclassmethod
+    def remove_song(self, playlist_id, song_id):
+        pass

@@ -1,0 +1,125 @@
+
+import json
+import os
+
+from models.playlist import Playlist
+from repositories.playlist_repository import PlaylistRepository
+
+class PlaylistService(PlaylistRepository):
+
+    def __init__(self, file_path="data/playlists.json"):
+        self.file_path = file_path
+
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+
+        if not os.path.exists(file_path):
+            with open(file_path, "w", encoding="utf-8") as file:
+                json.dump([], file, indent=4)
+
+    def _load(self):
+        try:
+            with open(self.file_path, "r", encoding="utf-8") as file:
+                data = json.load(file)
+                return [Playlist.from_dict(item) for item in data]
+        except (json.JSONDecodeError, FileNotFoundError):
+            return []
+
+    def _save(self, playlists):
+        with open(self.file_path, "w", encoding="utf-8") as file:
+            json.dump(
+                [playlist.to_dict() for playlist in playlists],
+                file,
+                indent=4
+            )
+
+    def get_all(self):
+        return self._load()
+
+    def get_by_id(self, playlist_id):
+        for playlist in self._load():
+            if playlist.id == playlist_id:
+                return playlist
+        return None
+
+    def create(self, name):
+        playlists = self._load()
+
+        new_id = max(
+            (playlist.id for playlist in playlists),
+            default=0
+        ) + 1
+
+        playlist = Playlist(
+            id=new_id,
+            name=name,
+            songs=[]
+        )
+
+        playlists.append(playlist)
+        self._save(playlists)
+
+        return playlist
+
+    def update(self, playlist_id, name):
+        playlists = self._load()
+
+        for playlist in playlists:
+            if playlist.id == playlist_id:
+                playlist.name = name
+                self._save(playlists)
+                return playlist
+
+        return None
+
+    def delete(self, playlist_id):
+        playlists = self._load()
+
+        updated = [
+            playlist for playlist in playlists
+            if playlist.id != playlist_id
+        ]
+
+        if len(updated) == len(playlists):
+            return False
+
+        self._save(updated)
+        return True
+
+    def add_song(self, playlist_id, song):
+        playlists = self._load()
+
+        for playlist in playlists:
+            if playlist.id == playlist_id:
+
+                if any(
+                    item["id"] == song["id"]
+                    for item in playlist.songs
+                ):
+                    return False
+
+                playlist.songs.append(song)
+                self._save(playlists)
+                return True
+
+        return False
+
+    def remove_song(self, playlist_id, song_id):
+        playlists = self._load()
+
+        for playlist in playlists:
+            if playlist.id == playlist_id:
+
+                original_count = len(playlist.songs)
+
+                playlist.songs = [
+                    song for song in playlist.songs
+                    if song["id"] != song_id
+                ]
+
+                if len(playlist.songs) == original_count:
+                    return False
+
+                self._save(playlists)
+                return True
+
+        return False

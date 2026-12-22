@@ -1,0 +1,27 @@
+#models/playlist.py
+
+
+from dataclasses import dataclass, field
+
+
+@dataclass
+class Playlist:
+    id: int
+    name: str
+    songs: list = field(default_factory=list)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "songs": self.songs
+        }
+
+    @staticmethod
+    def from_dict(data):
+        return Playlist(
+            id=data["id"],
+            name=data["name"],
+            songs=data.get("songs", [])
+        )
+
