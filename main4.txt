@@ -1,0 +1,611 @@
+import json
+import os
+import pygame
+import random
+
+from services.playlist_services import PlaylistService
+from services.song_service import SongService
+from services.download_service import DownloadService
+
+
+
+
+playlist_service = PlaylistService()
+
+SONG_FOLDER = "data/songs"
+
+
+curr_song_index = 0
+tracks = []
+track_names = []
+track_singers = []
+track_types = []
+
+listen_music_counter = 0
+
+pygame.init()
+pygame.mixer.init()
+
+
+def load_data():
+    song_list = get_json_data()
+    for songs in song_list:
+        track_names.append(songs['song_name'])
+        track_singers.append(songs['singer_name'])
+        track_types.append(songs['song_type'])
+        tracks.append(songs['song_file_path'])
+
+
+def play():
+    global curr_song_index
+    curr_song_index = 0
+    load_data()
+    play_service=SongService(curr_song_index)
+    play_service.play_song(curr_song_index,tracks)
+
+    print(f'Playing Now...current index = {curr_song_index}')
+    print('----------------------------')
+    print(f'Song Name: {track_names[curr_song_index]}')
+    print(f'Singer Name: {track_singers[curr_song_index]}')
+    print(f'Song Type: {track_types[curr_song_index]}')
+    print('-------------------------------')
+
+    print('Action Menu')
+    print('1.Play/Pause')
+    print('2.Next')
+    print('3.Previous')
+    print('4.Stop')
+    action_input = int(input('Enter Choice:'))
+    if action_input == 1:
+        play_service.play_song(curr_song_index,tracks)
+    elif action_input == 2:
+        play_service.next_song(curr_song_index,tracks,track_names,track_singers,track_types)
+    elif action_input == 3:
+        play_service.previous_song(curr_song_index,tracks,track_names,track_singers,track_types)
+    elif action_input == 4:
+        play_service.stop_song(curr_song_index,tracks)
+        back()
+
+
+
+
+
+def display_songs(song_list):
+    id_index = 0
+    for songs in song_list:
+        id_index = id_index + 1
+        print(f'[{id_index}]: {songs['song_name']},{songs['singer_name']},{songs['song_type']}')
+
+
+def sort_songs():
+    print('Sorting Songs...')
+    song_list = get_json_data()
+    song_list.sort(key=lambda song: song['song_name'])
+    display_songs(song_list)
+
+    print('Sorting Finished')
+    while True:
+        action_menu()
+
+
+def get_json_data():
+    song_list = []
+    try:
+        with open('./data/playlist.json') as json_file:
+            data = json.load(json_file)
+            for my_list in data['playlist']:
+                for songs in my_list['song_list']:
+                    song_list.append(songs)
+    except FileNotFoundError:
+        print('File Not Found')
+
+    return song_list
+
+
+def shuffle_songs():
+    print(' Shuffle Songs...')
+    song_list = get_json_data()
+    random.shuffle(song_list)
+    display_songs(song_list)
+
+    print('Shuffle Finished')
+    while True:
+        action_menu()
+
+
+
+
+def back():
+    print('Back to Main Menu')
+
+
+def get_username():
+    return input('Enter username: ')
+
+
+def get_password():
+    return input('Enter password: ')
+
+
+def main_menu():
+    print('------------------------')
+    print('[Welcome to Music Player]')
+    print('------------------------')
+    print(' [Main Menu]')
+    print('------------------------')
+    print('1. play music')
+    print('2. playlist')
+    print('3. download')
+    print('4. logout')
+    print('------------------------')
+
+
+def login():
+    print('My Music Player')
+    print('User Login')
+    print('hints: username: username123, password:Givemetheykey123')
+    username = get_username()
+    password = get_password()
+
+    if username == 'mgmg' and password == 'aaaaa':
+        return True
+    else:
+        return False
+
+
+def get_choice():
+    return int(input('Enter Choice:'))
+
+
+def play_music():
+    exit_play_music=False
+    print('song list')
+    song_list = get_json_data()
+
+
+    while not exit_play_music:
+        load_data()
+        display_songs(song_list)
+        action_menu()
+        action_input = get_choice()
+        if action_input == 1:
+            sort_songs()
+        elif action_input == 2:
+            shuffle_songs()
+        elif action_input == 3:
+            play()
+        elif action_input == 4:
+            exit_play_music=True
+            back()
+
+
+
+def action_menu():
+    print('Action Menu')
+    print('------------')
+    print('1.Sort')
+    print('2.Shuffle')
+    print('3.Listen')
+    print('4.Exit')
+    print('------------')
+
+
+
+
+def download_playlist():
+    """Export MP3 files and a playlist.m3u file by exact playlist name."""
+    name = input("Enter playlist name to download: ").strip()
+    try:
+        result = DownloadService(playlist_service).download_playlist(name)
+        print(f"Exported {result.success_count} MP3 file(s) to: {result.export_directory}")
+        print(f"M3U playlist: {result.m3u_file}")
+        if result.missing_files:
+            print("Missing audio files:")
+            for item in result.missing_files:
+                print(f" - {item}")
+    except ValueError as error:
+        print(error)
+
+
+def logout():
+    pass
+
+
+# for playlis_menu() include +> function
+
+def view_playlists():
+    print(' View Playlists')
+    print('--------------------')
+    play_list = []
+    try:
+        with open('./data/playlist.json') as playlist_file:
+            data = json.load(playlist_file)
+            for my_list in data['playlist']:
+                playlist_id = my_list['playlist_id']
+                playlist_name = my_list['playlist_name']
+                total_songs = len(my_list['song_list'])
+                print(f'[{playlist_id}] {playlist_name} ({total_songs} songs)')
+    except FileNotFoundError:
+        print('file not found')
+    return play_list
+
+
+def get_playlist_name():
+    return input('Enter playlist name: ')
+
+
+def get_available_songs():
+
+    os.makedirs(SONG_FOLDER, exist_ok=True)
+
+    songs = []
+
+    for index, filename in enumerate(
+        sorted(os.listdir(SONG_FOLDER)), start=1
+    ):
+
+        if filename.lower().endswith(".mp3"):
+
+            songs.append({
+                "id": index,
+                "title": os.path.splitext(filename)[0],
+                "file_path": os.path.abspath(
+                    os.path.join(SONG_FOLDER, filename)
+                )
+            })
+
+    return songs
+
+
+def show_available_songs():
+
+    songs = get_available_songs()
+
+    print("\n========== AVAILABLE SONGS ==========")
+
+    if not songs:
+        print("No MP3 songs found.")
+        return []
+
+    for song in songs:
+        print(f'{song["id"]}. {song["title"]}')
+
+    return songs
+
+
+def show_playlists():
+
+    playlists = playlist_service.get_all()
+
+    print("\n========== MY PLAYLISTS ==========")
+
+    if not playlists:
+        print("No playlists available.")
+        return
+
+    for playlist in playlists:
+        print(
+            f"{playlist.id}. {playlist.name} "
+            f"({len(playlist.songs)} songs)"
+        )
+
+
+def create_playlist():
+
+    print("\n========== CREATE PLAYLIST ==========")
+
+    name = input("Enter playlist name: ")
+
+    try:
+        playlist = playlist_service.create(name)
+        print(f"Playlist '{playlist.name}' created successfully.")
+
+    except ValueError as error:
+        print(error)
+
+
+def rename_playlist():
+
+    show_playlists()
+
+    try:
+        playlist_id = int(input("\nEnter playlist ID: "))
+        name = input("Enter new playlist name: ")
+
+        playlist = playlist_service.update(playlist_id, name)
+
+        if playlist:
+            print("Playlist updated successfully.")
+        else:
+            print("Playlist not found.")
+
+    except ValueError as error:
+        print(error)
+
+
+def delete_playlist():
+
+    show_playlists()
+
+    try:
+        playlist_id = int(input("\nEnter playlist ID: "))
+
+        playlist = playlist_service.get_by_id(playlist_id)
+
+        if not playlist:
+            print("Playlist not found.")
+            return
+
+        confirm = input(
+            f"Delete '{playlist.name}'? (y/n): "
+        ).lower()
+
+        if confirm == "y":
+            playlist_service.delete(playlist_id)
+            print("Playlist deleted successfully.")
+
+    except ValueError:
+        print("Invalid playlist ID.")
+
+
+def add_song_to_playlist():
+
+    show_playlists()
+
+    try:
+        playlist_id = int(input("\nEnter playlist ID: "))
+
+        if not playlist_service.get_by_id(playlist_id):
+            print("Playlist not found.")
+            return
+
+        songs = show_available_songs()
+
+        if not songs:
+            return
+
+        song_id = int(input("\nEnter song ID: "))
+
+        selected_song = next(
+            (song for song in songs if song["id"] == song_id),
+            None
+        )
+
+        if not selected_song:
+            print("Song not found.")
+            return
+
+        result = playlist_service.add_song(
+            playlist_id, selected_song
+        )
+
+        if result:
+            print("Song added successfully.")
+        else:
+            print("Song already exists in this playlist.")
+
+    except ValueError as error:
+        print(error)
+
+
+def show_playlist_songs():
+
+    show_playlists()
+
+    try:
+        playlist_id = int(input("\nEnter playlist ID: "))
+
+        playlist = playlist_service.get_by_id(playlist_id)
+
+        if not playlist:
+            print("Playlist not found.")
+            return
+
+        print(f"\n========== {playlist.name} ==========")
+
+        if not playlist.songs:
+            print("This playlist is empty.")
+            return
+
+        for song in playlist.songs:
+            print(f'{song["id"]}. {song["title"]}')
+
+    except ValueError:
+        print("Invalid playlist ID.")
+
+
+def remove_song_from_playlist():
+
+    show_playlists()
+
+    try:
+        playlist_id = int(input("\nEnter playlist ID: "))
+
+        playlist = playlist_service.get_by_id(playlist_id)
+
+        if not playlist:
+            print("Playlist not found.")
+            return
+
+        if not playlist.songs:
+            print("Playlist is empty.")
+            return
+
+        print(f"\n========== {playlist.name} ==========")
+
+        for song in playlist.songs:
+            print(f'{song["id"]}. {song["title"]}')
+
+        song_id = int(input("\nEnter song ID to remove: "))
+
+        if playlist_service.remove_song(playlist_id, song_id):
+            print("Song removed successfully.")
+        else:
+            print("Song not found.")
+
+    except ValueError:
+        print("Invalid input.")
+
+
+def play_playlist():
+
+    show_playlists()
+
+    try:
+        playlist_id = int(input("\nEnter playlist ID: "))
+
+        playlist = playlist_service.get_by_id(playlist_id)
+
+        if not playlist:
+            print("Playlist not found.")
+            return
+
+        if not playlist.songs:
+            print("Playlist is empty.")
+            return
+
+        pygame.mixer.init()
+
+        queue = playlist.songs
+        current_index = 0
+
+        while 0 <= current_index < len(queue):
+
+            song = queue[current_index]
+            file_path = song["file_path"]
+
+            if not os.path.isfile(file_path):
+                print(f"Missing file: {song['title']}")
+                current_index += 1
+                continue
+
+            print(
+                f"\nNow Playing: {song['title']}"
+            )
+
+            pygame.mixer.music.load(file_path)
+            pygame.mixer.music.play()
+
+            print("\n1. Next Song")
+            print("2. Previous Song")
+            print("3. Stop")
+            print("4. Wait until song finishes")
+
+            choice = input("Choose: ").strip()
+
+            if choice == "1":
+                current_index += 1
+
+            elif choice == "2":
+                current_index = max(0, current_index - 1)
+
+            elif choice == "3":
+                pygame.mixer.music.stop()
+                break
+
+            elif choice == "4":
+                while pygame.mixer.music.get_busy():
+                    pygame.time.Clock().tick(10)
+
+                current_index += 1
+
+            else:
+                print("Invalid choice.")
+
+        pygame.mixer.music.stop()
+        print("\nPlaylist playback finished.")
+
+    except ValueError:
+        print("Invalid playlist ID.")
+
+    except pygame.error as error:
+        print(f"Audio error: {error}")
+
+    finally:
+        if pygame.mixer.get_init():
+            pygame.mixer.music.stop()
+            pygame.mixer.quit()
+
+
+
+
+
+# ------------------------------
+def playlist_menu():
+    while True:
+
+        print("\n================================")
+        print("       PLAYLIST MANAGEMENT")
+        print("================================")
+        print("1. Create Playlist")
+        print("2. Show Playlists")
+        print("3. Rename Playlist")
+        print("4. Delete Playlist")
+        print("5. Add Song to Playlist")
+        print("6. Show Playlist Songs")
+        print("7. Remove Song from Playlist")
+        print("8. Play Playlist")
+        print("9. Back to Dashboard")
+        print("================================")
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            create_playlist()
+
+        elif choice == "2":
+            show_playlists()
+
+        elif choice == "3":
+            rename_playlist()
+
+        elif choice == "4":
+            delete_playlist()
+
+        elif choice == "5":
+            add_song_to_playlist()
+
+        elif choice == "6":
+            show_playlist_songs()
+
+        elif choice == "7":
+            remove_song_from_playlist()
+
+        elif choice == "8":
+            play_playlist()
+
+        elif choice == "9":
+            break
+
+        else:
+            print("Invalid choice. Please try again.")
+
+
+def main():
+    loop = 1
+
+    is_login = login()
+
+    if is_login == True:
+        while loop:
+            main_menu()
+
+            choice = get_choice()
+
+            if choice == 1:
+                play_music()
+            elif choice == 2:
+                playlist_menu()
+            elif choice == 3:
+                download_playlist()
+            elif choice == 4:
+                logout()
+                loop = 0
+            else:
+                print('Invalid Choice')
+    else:
+        login()
+
+
+if __name__ == '__main__':
+    main()
