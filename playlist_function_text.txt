@@ -1,0 +1,26 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from services.playlist_services import PlaylistService
+
+class PlaylistFunctionTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.file = Path(self.temp.name) / "playlist.json"
+        self.file.write_text(json.dumps({"playlist": [{"playlist_id": 1, "playlist_name": "favorites", "song_list": []}]}), encoding="utf-8")
+        self.service = PlaylistService(self.file)
+    def tearDown(self): self.temp.cleanup()
+    def test_read_existing_playlist(self): self.assertEqual(self.service.get_by_name("FAVORITES").id, 1)
+    def test_create_and_rename(self):
+        p = self.service.create("chill"); self.assertEqual(p.name, "chill")
+        self.assertEqual(self.service.update(p.id, "relax").name, "relax")
+    def test_add_and_remove_song(self):
+        song = {"id": 7, "title": "Test", "file_path": "test.mp3"}
+        self.assertTrue(self.service.add_song(1, song)); self.assertFalse(self.service.add_song(1, song))
+        self.assertTrue(self.service.remove_song(1, 7)); self.assertFalse(self.service.remove_song(1, 7))
+    def test_delete(self):
+        self.assertTrue(self.service.delete(1)); self.assertFalse(self.service.delete(1))
+    def test_reject_duplicate_name(self):
+        with self.assertRaises(ValueError): self.service.create("favorites")
+
+if __name__ == "__main__": unittest.main()
