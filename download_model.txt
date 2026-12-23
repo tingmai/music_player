@@ -1,0 +1,13 @@
+from dataclasses import dataclass
+from pathlib import Path
+
+@dataclass
+class DownloadResult:
+    playlist_name: str
+    export_directory: Path
+    copied_files: list
+    missing_files: list
+    m3u_file: Path
+
+    @property
+    def success_count(self): return len(self.copied_files)
