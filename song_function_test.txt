@@ -1,0 +1,15 @@
+import unittest
+from unittest.mock import patch
+from services.song_service import SongService
+
+class SongFunctionTest(unittest.TestCase):
+    @patch("services.song_service.pygame.mixer.music")
+    def test_play_song(self, music): SongService().play_song(0, ["sample.mp3"]); music.load.assert_called_once_with("sample.mp3"); music.play.assert_called_once()
+    @patch("services.song_service.pygame.mixer.music")
+    def test_stop_song(self, music): SongService().stop_song(0, ["sample.mp3"]); music.stop.assert_called_once()
+    @patch("services.song_service.pygame.mixer.music")
+    def test_next_song(self, music): SongService().next_song(0, ["a.mp3", "b.mp3"], ["A", "B"], ["X", "Y"], ["POP", "ROCK"]); music.load.assert_called_once_with("b.mp3")
+    @patch("services.song_service.pygame.mixer.music")
+    def test_previous_song(self, music): SongService().previous_song(1, ["a.mp3", "b.mp3"], ["A", "B"], ["X", "Y"], ["POP", "ROCK"]); music.load.assert_called_once_with("a.mp3")
+
+if __name__ == "__main__": unittest.main()
