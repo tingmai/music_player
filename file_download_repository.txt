@@ -1,0 +1,33 @@
+import re
+import shutil
+from pathlib import Path
+from models.download import DownloadResult
+from repositories.download_repository import DownloadRepository
+
+class FileDownloadRepository(DownloadRepository):
+    def __init__(self, export_root="downloads"):
+        self.export_root = Path(export_root)
+
+    def export_playlist(self, playlist):
+        safe_name = re.sub(r"[^A-Za-z0-9._ -]+", "_", playlist.name).strip(" .") or "playlist"
+        target = self.export_root / safe_name
+        target.mkdir(parents=True, exist_ok=True)
+        copied, missing, m3u_lines = [], [], ["#EXTM3U"]
+        used_names = set()
+        for song in playlist.songs:
+            source = Path(song.get("file_path", ""))
+            if not source.is_file():
+                missing.append(str(source) if str(source) else song.get("title", "Unknown")); continue
+            filename = source.name
+            stem, suffix = source.stem, source.suffix
+            candidate = filename; counter = 1
+            while candidate.casefold() in used_names:
+                candidate = f"{stem}_{counter}{suffix}"; counter += 1
+            used_names.add(candidate.casefold())
+            destination = target / candidate
+            shutil.copy2(source, destination)
+            copied.append(str(destination))
+            m3u_lines.append(candidate)
+        m3u_path = target / "playlist.m3u"
+        m3u_path.write_text("\n".join(m3u_lines) + "\n", encoding="utf-8")
+        return DownloadResult(playlist.name, target, copied, missing, m3u_path)
