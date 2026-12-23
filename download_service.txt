@@ -1,0 +1,16 @@
+from repositories.file_download_repository import FileDownloadRepository
+
+class DownloadService:
+    def __init__(self, playlist_service, download_repository=None):
+        self.playlist_service = playlist_service
+        self.download_repository = download_repository or FileDownloadRepository()
+
+    def download_playlist(self, playlist_name):
+        if not playlist_name or not playlist_name.strip():
+            raise ValueError("Please enter a playlist name.")
+        playlist = self.playlist_service.get_by_name(playlist_name.strip())
+        if playlist is None:
+            raise ValueError(f"Playlist not found: {playlist_name}")
+        if not playlist.songs:
+            raise ValueError(f"Playlist '{playlist.name}' is empty.")
+        return self.download_repository.export_playlist(playlist)
