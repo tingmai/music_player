@@ -1,0 +1,31 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from services.playlist_services import PlaylistService
+from services.download_service import DownloadService
+from repositories.file_download_repository import FileDownloadRepository
+
+class DownloadPlaylistTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.root = Path(self.temp.name)
+        self.audio = self.root / "song.mp3"; self.audio.write_bytes(b"fake mp3 test data")
+        self.db = self.root / "playlist.json"
+        self.db.write_text(json.dumps({"playlist": [{"playlist_id": 4, "playlist_name": "favorites", "song_list": [{"song_id": 1, "song_name": "Demo", "singer_name": "Singer", "song_type": "POP", "song_file_path": str(self.audio)}]}]}), encoding="utf-8")
+        self.playlists = PlaylistService(self.db)
+        self.service = DownloadService(self.playlists, FileDownloadRepository(self.root / "exports"))
+    def tearDown(self): self.temp.cleanup()
+    def test_export_by_playlist_name(self):
+        result = self.service.download_playlist("favorites")
+        self.assertEqual(result.success_count, 1); self.assertTrue((result.export_directory / "song.mp3").is_file())
+        self.assertTrue(result.m3u_file.is_file()); self.assertIn("song.mp3", result.m3u_file.read_text(encoding="utf-8"))
+    def test_case_insensitive_name(self): self.assertEqual(self.service.download_playlist("FAVORITES").success_count, 1)
+    def test_unknown_playlist(self):
+        with self.assertRaises(ValueError): self.service.download_playlist("unknown")
+    def test_missing_mp3_is_reported(self):
+        self.audio.unlink(); result = self.service.download_playlist("favorites")
+        self.assertEqual(result.success_count, 0); self.assertEqual(len(result.missing_files), 1)
+    def test_empty_name(self):
+        with self.assertRaises(ValueError): self.service.download_playlist(" ")
+
+if __name__ == "__main__": unittest.main()
