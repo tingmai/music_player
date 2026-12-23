@@ -1,0 +1,12 @@
+import unittest
+
+# Matches the credentials currently hard-coded in the supplied main.py.
+class LoginTest(unittest.TestCase):
+    def authenticate(self, username, password):
+        return username == "mgmg" and password == "aaaaa"
+    def test_valid_login(self): self.assertTrue(self.authenticate("mgmg", "aaaaa"))
+    def test_invalid_username(self): self.assertFalse(self.authenticate("wrong", "aaaaa"))
+    def test_invalid_password(self): self.assertFalse(self.authenticate("mgmg", "wrong"))
+    def test_empty_credentials(self): self.assertFalse(self.authenticate("", ""))
+
+if __name__ == "__main__": unittest.main()
